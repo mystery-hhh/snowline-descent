@@ -246,8 +246,9 @@ export function App() {
   };
 
   const touch = (action: Action) => ({
+    draggable: false,
     onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
-      if (runRef.current.phase !== 'running') return;
+      if (runRef.current.phase !== 'running' || (event.pointerType === 'mouse' && event.button !== 0)) return;
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
       input.current.press(`touch:${event.pointerId}`, action);
@@ -256,6 +257,10 @@ export function App() {
     onPointerCancel: (event: React.PointerEvent<HTMLButtonElement>) => { input.current.cancel(`touch:${event.pointerId}`); },
     onLostPointerCapture: (event: React.PointerEvent<HTMLButtonElement>) => { input.current.cancel(`touch:${event.pointerId}`); },
     onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
+    onSelectStart: (event: React.SyntheticEvent) => event.preventDefault(),
+    onDragStart: (event: React.DragEvent) => event.preventDefault(),
+    onCopy: (event: React.ClipboardEvent) => event.preventDefault(),
+    onCut: (event: React.ClipboardEvent) => event.preventDefault(),
   });
 
   const ready = run.phase === 'ready';

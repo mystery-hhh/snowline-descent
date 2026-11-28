@@ -311,6 +311,14 @@ try {
     await c.until('window.__snowline.state().phase==="running"', 8000);
     await c.until('window.__snowline.state().s>8', 8000);
     check('touch controls appear in coarse mode', await c.evaluate('!!document.querySelector(".touch-controls") && document.querySelectorAll(".touch-controls button").length===3'));
+    check('touch controls disable native selection and callouts', await c.evaluate(`(() => {
+      const button = document.querySelector('.jump-button');
+      const style = getComputedStyle(button);
+      const label = getComputedStyle(button.querySelector('small'));
+      return style.touchAction === 'none' && style.webkitUserSelect === 'none'
+        && style.webkitTouchCallout === 'none' && label.webkitUserSelect === 'none'
+        && label.webkitTouchCallout === 'none';
+    })()`));
     const point = async (selector, id) => ({
       ...await c.evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`),
       id, radiusX: 8, radiusY: 8, force: 1,
@@ -321,8 +329,9 @@ try {
     await c.until('window.__snowline.state().vx < -2', 4000);
     await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [left, jump] });
     await c.until('!window.__snowline.state().grounded', 3000);
+    await wait(750);
     const held = await state();
-    check('two real touch contacts steer and jump together', held.vx < -2 && !held.grounded && held.events.filter(e => e.kind === 'jump').length === 1);
+    check('long-pressing touch controls keeps steering and jumping active', held.vx < -2 && !held.grounded && held.events.filter(e => e.kind === 'jump').length === 1);
     await shot('mobile-playing');
     await c.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     check('touch cancel releases both contacts', await c.evaluate('(()=>{const i=window.__snowline.read().physics.input;return i.held.length===0&&i.turn===0&&!i.holding})()'));

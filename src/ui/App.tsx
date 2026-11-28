@@ -57,6 +57,7 @@ const liveClass = (notice: string) => {
 type Status = 'loading' | 'ready' | 'error';
 
 export function App() {
+  const root = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const pauseCard = useRef<HTMLElement>(null);
   const runtime = useRef<Runtime | null>(null);
@@ -85,6 +86,32 @@ export function App() {
     }
     setRun({ ...sim.state });
   };
+
+  useEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const suppress = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.touch-controls')) event.preventDefault();
+    };
+    const clearSelection = () => {
+      const selection = window.getSelection();
+      const controls = element.querySelector('.touch-controls');
+      if (selection && !selection.isCollapsed && controls && selection.anchorNode
+        && controls.contains(selection.anchorNode)) selection.removeAllRanges();
+    };
+    const options: AddEventListenerOptions = { capture: true, passive: false };
+    for (const type of ['touchstart', 'touchmove', 'contextmenu', 'selectstart', 'dragstart', 'copy', 'cut']) {
+      element.addEventListener(type, suppress, options);
+    }
+    document.addEventListener('selectionchange', clearSelection);
+    return () => {
+      for (const type of ['touchstart', 'touchmove', 'contextmenu', 'selectstart', 'dragstart', 'copy', 'cut']) {
+        element.removeEventListener(type, suppress, options);
+      }
+      document.removeEventListener('selectionchange', clearSelection);
+    };
+  }, []);
 
   useEffect(() => {
     if (run.phase !== 'paused' || status !== 'ready') return;
@@ -296,6 +323,7 @@ export function App() {
 
   return (
     <main
+      ref={root}
       className={`game phase-${run.phase} ${reduced ? 'reduced-motion' : ''} ${coarse ? 'coarse' : ''} stage-${stage}`}
       style={{
         '--teal': CONFIG.colors.gateAlt,

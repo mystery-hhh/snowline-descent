@@ -319,6 +319,20 @@ try {
         && style.webkitTouchCallout === 'none' && label.webkitUserSelect === 'none'
         && label.webkitTouchCallout === 'none';
     })()`));
+    check('native long-press events are suppressed before browser handling', await c.evaluate(`(() => {
+      const button = document.querySelector('.jump-button');
+      const touch = new Event('touchstart', { bubbles: true, cancelable: true });
+      const select = new Event('selectstart', { bubbles: true, cancelable: true });
+      button.dispatchEvent(touch);
+      button.dispatchEvent(select);
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+      return touch.defaultPrevented && select.defaultPrevented && selection.isCollapsed;
+    })()`));
     const point = async (selector, id) => ({
       ...await c.evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`),
       id, radiusX: 8, radiusY: 8, force: 1,

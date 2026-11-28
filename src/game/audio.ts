@@ -1,7 +1,7 @@
 import { CONFIG } from '../config';
 import type { RunState } from './rules';
 
-type Burst = 'gate' | 'crystal' | 'ramp' | 'land' | 'mistake' | 'water' | 'shore' | 'flip' | 'turtleHop' | 'stage';
+type Burst = 'gate' | 'crystal' | 'ramp' | 'land' | 'mistake' | 'water' | 'shore' | 'flip' | 'turtleHop' | 'barrierClear' | 'stage';
 
 export class GameAudio {
   private context: AudioContext | null = null;
@@ -74,11 +74,11 @@ export class GameAudio {
     gain.connect(this.master);
     let source: AudioScheduledSourceNode;
     let duration = 0.26;
-    if (kind === 'gate' || kind === 'crystal' || kind === 'stage' || kind === 'shore') {
+    if (kind === 'gate' || kind === 'crystal' || kind === 'barrierClear' || kind === 'stage' || kind === 'shore') {
       const oscillator = ctx.createOscillator();
       oscillator.type = kind === 'crystal' ? 'triangle' : 'sine';
-      const base = kind === 'gate' ? 660 : kind === 'crystal' ? 1280 : kind === 'stage' ? 440 : 520;
-      const peak = kind === 'gate' ? 990 : kind === 'crystal' ? 1760 : kind === 'stage' ? 660 : 780;
+      const base = kind === 'gate' ? 660 : kind === 'crystal' ? 1280 : kind === 'barrierClear' ? 740 : kind === 'stage' ? 440 : 520;
+      const peak = kind === 'gate' ? 990 : kind === 'crystal' ? 1760 : kind === 'barrierClear' ? 1100 : kind === 'stage' ? 660 : 780;
       oscillator.frequency.setValueAtTime(base, now);
       oscillator.frequency.exponentialRampToValueAtTime(peak, now + 0.14);
       source = oscillator;
@@ -143,7 +143,7 @@ export class GameAudio {
       for (const event of newEvents) {
         if (event.kind === 'gate' || event.kind === 'crystal' || event.kind === 'ramp' || event.kind === 'land'
           || event.kind === 'mistake' || event.kind === 'water' || event.kind === 'shore' || event.kind === 'flip'
-          || event.kind === 'turtleHop' || event.kind === 'stage') {
+          || event.kind === 'turtleHop' || event.kind === 'barrierClear' || event.kind === 'stage') {
           this.burst(event.kind as Burst);
         }
       }

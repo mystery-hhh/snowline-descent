@@ -394,9 +394,15 @@ export class Simulation {
       if (state.s >= band.end) {
         state.obstacles.push(obstacle.id);
         if (state.flight && overlap && low >= top) {
-          state.turtleHops.push(obstacle.id);
-          const points = award(state, 'turtleHop', obstacle.id, CONFIG.scoring.turtleHop, false, `hop:${obstacle.id}`);
-          notice(state, pointsText(CONFIG.text.turtleHop, points));
+          if (obstacle.kind === 'barrier') {
+            state.barrierClears.push(obstacle.id);
+            const points = award(state, 'barrierClear', obstacle.id, CONFIG.scoring.barrierClear, false, `barrier:${obstacle.id}`);
+            notice(state, pointsText(CONFIG.text.barrierClear, points));
+          } else {
+            state.turtleHops.push(obstacle.id);
+            const points = award(state, 'turtleHop', obstacle.id, CONFIG.scoring.turtleHop, false, `hop:${obstacle.id}`);
+            notice(state, pointsText(CONFIG.text.turtleHop, points));
+          }
         }
       }
     }
@@ -404,8 +410,10 @@ export class Simulation {
 
   private hitObstacle(id: string) {
     const state = this.state;
+    const obstacle = OBSTACLES.find(item => item.id === id);
+    const message = obstacle?.kind === 'barrier' ? CONFIG.text.barrierHit : CONFIG.text.obstacleHit;
     state.missed.push(id);
-    if (beginIncident(state, id)) notice(state, CONFIG.text.obstacleHit.replace('{points}', String(CONFIG.mistake.delta)));
+    if (beginIncident(state, id)) notice(state, message.replace('{points}', String(CONFIG.mistake.delta)));
     state.speed = Math.min(state.speed, CONFIG.mistake.speed);
     state.recovering = true;
     state.y = surfaceHeight(state.s, state.x);

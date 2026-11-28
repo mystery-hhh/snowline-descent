@@ -230,6 +230,40 @@ export function turtleSignTexture() {
   return finish(canvas);
 }
 
+/** A jump warning board beside each snow barrier. */
+export function jumpSignTexture() {
+  const { canvas, ctx } = canvasOf(384, 192);
+  ctx.fillStyle = '#ff7a3d';
+  ctx.fillRect(0, 0, 384, 192);
+  ctx.fillStyle = c.ink;
+  ctx.fillRect(14, 14, 356, 164);
+  ctx.strokeStyle = '#ffb24d';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(76, 132);
+  ctx.lineTo(112, 62);
+  ctx.lineTo(148, 132);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(112, 78);
+  ctx.lineTo(112, 108);
+  ctx.stroke();
+  ctx.fillStyle = '#ffb24d';
+  ctx.beginPath();
+  ctx.arc(112, 122, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = c.snow;
+  ctx.font = `800 52px ${FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('起跳', 164, 86);
+  ctx.font = `700 24px ${FONT}`;
+  ctx.fillStyle = '#ffb24d';
+  ctx.fillText('JUMP  BARRIER', 164, 132);
+  return finish(canvas);
+}
+
 export function diveSignTexture() {
   const { canvas, ctx } = canvasOf(512, 256);
   ctx.fillStyle = c.ink;

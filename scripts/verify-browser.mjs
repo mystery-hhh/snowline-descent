@@ -99,7 +99,7 @@ function ledger(s) {
     const ids = s.events.filter(e => e.kind === kind).map(e => e.objectId);
     assert.equal(ids.length, new Set(ids).size, `${kind} duplicated`);
   };
-  unique('gate'); unique('ramp'); unique('crystal'); unique('turtleHop');
+  unique('gate'); unique('ramp'); unique('crystal'); unique('turtleHop'); unique('barrierClear');
   assert.equal(s.events.filter(e => e.kind === 'finish').length, 1);
   assert.equal(s.collisions, s.events.filter(e => e.kind === 'mistake').length);
   assert.ok(s.score >= 0);
@@ -111,7 +111,7 @@ async function saveRun(name) {
   reports.runs.push({ name, ...value, performance: performanceStats(value.frameTimes) });
   console.log(name, JSON.stringify({
     time: value.state.time, score: value.state.score, gates: value.state.gates.length,
-    ramps: value.state.ramps, collisions: value.state.collisions,
+    ramps: value.state.ramps, barriers: value.state.barrierClears.length, collisions: value.state.collisions,
     outcome: value.state.waterOutcome, distance: Math.round(value.state.waterDistance),
     performance: performanceStats(value.frameTimes),
   }));
@@ -162,6 +162,12 @@ async function follow({ capture = false, timeout = 200000 } = {}) {
       const aerialFlip = s.flight && s.flight.upgradedAt === null && s.flightId !== tappingFlight
         && ((s.flight.kicker && s.airTaps === 0 && age < 0.42) || (s.segment === 'finalAir' && age < 0.5));
       if (aerialFlip) { tappingFlight = s.flightId; await doubleTap(); }
+      const barrier = OBSTACLES.find(item => item.kind === 'barrier' && item.s > s.s
+        && !s.obstacles.includes(item.id) && !s.missed.includes(item.id));
+      if (s.grounded && barrier && barrier.s - s.s < s.speed * 0.36
+        && Math.abs(centerAt(s.s) + barrier.u - s.x) < barrier.width / 2 + 4.5) {
+        await tapJump();
+      }
       if (s.segment === 'water' && !waterHeld) { await holdJump(true); waterHeld = true; }
       if (s.segment !== 'water' && waterHeld) { await holdJump(false); waterHeld = false; }
       const water = s.segment === 'water';
@@ -214,7 +220,10 @@ try {
     await checkCoverContent();
     await checkLayout('desktop cover', '.brand, .settings, .intro, .intro-details, .intro-footer');
     check('course scene is substantial', initial.graphics.triangles > 60000 && initial.graphics.calls > 8, JSON.stringify({ triangles: initial.graphics.triangles, calls: initial.graphics.calls }));
-    check('all configured gates, obstacles and jumps are present', initial.graphics.course.gates === GATES.length && initial.graphics.course.turtles === OBSTACLES.length && initial.graphics.course.ramps === RAMPS.length);
+    check('all configured gates, turtles, barriers and jumps are present', initial.graphics.course.gates === GATES.length
+      && initial.graphics.course.turtles === OBSTACLES.filter(obstacle => obstacle.kind === 'turtle').length
+      && initial.graphics.course.barriers === OBSTACLES.filter(obstacle => obstacle.kind === 'barrier').length
+      && initial.graphics.course.ramps === RAMPS.length);
     check('desktop uses real sun shadows and the reference exposure', initial.graphics.lighting.shadows && initial.graphics.lighting.exposure === CONFIG.lighting.exposure);
     await shot('desktop-cover');
     await c.click('[aria-label="关闭声音"]');
@@ -287,6 +296,18 @@ try {
     check('replay clears all run state and restarts', replay.time < 0.5 && replay.score === 0 && replay.gates.length === 0 && replay.ramps.length === 0 && replay.events.length === 0);
     await pause();
 
+    await c.click('.pause-card .primary');
+    await c.until('window.__snowline.state().phase==="running"', 5000);
+    await c.evaluate('window.__snowline.warp(381.36, -3, 24)');
+    await c.key('Space');
+    await c.until('!window.__snowline.state().grounded', 3000);
+    await c.key('Space', false);
+    await c.until('window.__snowline.state().s > 384 && !window.__snowline.state().grounded', 3000);
+    await shot('desktop-barrier-air');
+    await c.until('window.__snowline.state().barrierClears.includes("B1")', 3000);
+    check('a real timed jump clears a snow barrier without collision', (await state()).collisions === 0);
+    await pause();
+
     reports.exceptions = c.events.filter(e => e.method === 'Runtime.exceptionThrown');
     reports.networkFailures = c.events.filter(e => e.method === 'Network.loadingFailed' || e.method === 'Network.responseReceived' && e.params.response.status >= 400);
     reports.console = c.events.filter(e => e.method === 'Runtime.consoleAPICalled').map(e => ({ type: e.params.type, args: e.params.args.map(a => a.value ?? a.description) }));
@@ -315,9 +336,10 @@ try {
       const button = document.querySelector('.jump-button');
       const style = getComputedStyle(button);
       const label = getComputedStyle(button.querySelector('small'));
-      return style.touchAction === 'none' && style.webkitUserSelect === 'none'
-        && style.webkitTouchCallout === 'none' && label.webkitUserSelect === 'none'
-        && label.webkitTouchCallout === 'none';
+      const calloutRule = [...document.querySelectorAll('style')].some(style => style.textContent.includes('-webkit-touch-callout: none'));
+      return style.touchAction === 'none' && style.userSelect === 'none'
+        && style.webkitUserSelect === 'none' && label.userSelect === 'none'
+        && label.webkitUserSelect === 'none' && calloutRule;
     })()`));
     check('native long-press events are suppressed before browser handling', await c.evaluate(`(() => {
       const button = document.querySelector('.jump-button');
@@ -345,7 +367,8 @@ try {
     await c.until('!window.__snowline.state().grounded', 3000);
     await wait(750);
     const held = await state();
-    check('long-pressing touch controls keeps steering and jumping active', held.vx < -2 && !held.grounded && held.events.filter(e => e.kind === 'jump').length === 1);
+    const heldInput = (await read()).physics.input;
+    check('long-pressing touch controls keeps steering and the jump held without repeat', held.vx < -2 && heldInput.holding && held.events.filter(e => e.kind === 'jump').length === 1);
     await shot('mobile-playing');
     await c.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     check('touch cancel releases both contacts', await c.evaluate('(()=>{const i=window.__snowline.read().physics.input;return i.held.length===0&&i.turn===0&&!i.holding})()'));

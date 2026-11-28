@@ -50,7 +50,7 @@ const modeLabel = (run: RunState) => {
 
 const liveClass = (notice: string) => {
   if (/撞|偏出|失败|停|没/.test(notice)) return 'bad';
-  if (/漂亮|完成|越过|滑上|稳稳|入水/.test(notice)) return 'good';
+  if (/漂亮|完成|越过|跳过|滑上|稳稳|入水/.test(notice)) return 'good';
   return '';
 };
 
@@ -284,7 +284,6 @@ export function App() {
     onPointerCancel: (event: React.PointerEvent<HTMLButtonElement>) => { input.current.cancel(`touch:${event.pointerId}`); },
     onLostPointerCapture: (event: React.PointerEvent<HTMLButtonElement>) => { input.current.cancel(`touch:${event.pointerId}`); },
     onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
-    onSelectStart: (event: React.SyntheticEvent) => event.preventDefault(),
     onDragStart: (event: React.DragEvent) => event.preventDefault(),
     onCopy: (event: React.ClipboardEvent) => event.preventDefault(),
     onCut: (event: React.ClipboardEvent) => event.preventDefault(),

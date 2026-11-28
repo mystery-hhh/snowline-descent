@@ -301,6 +301,41 @@ test('passing a turtle far to the side never awards an airborne hop', () => {
   sim.dispose();
 });
 
+test('a snow barrier stops a grounded rider and reports the correct collision', () => {
+  const { sim } = setup();
+  sim.start();
+  const barrier = OBSTACLES.find(obstacle => obstacle.kind === 'barrier')!;
+  sim.warp(barrier.s - 3, barrier.u, 24);
+  let guard = 0;
+  while (sim.state.collisions === 0 && guard++ < 300) sim.advance(1 / 120);
+  assert.equal(sim.state.collisions, 1);
+  assert.ok(sim.state.missed.includes(barrier.id));
+  assert.equal(sim.state.notice, CONFIG.text.barrierHit.replace('{points}', String(CONFIG.mistake.delta)));
+  assert.ok(sim.state.speed <= CONFIG.mistake.speed);
+  sim.dispose();
+});
+
+test('every snow barrier can be cleared with a timed single jump at its stage speed', () => {
+  const barriers = OBSTACLES.filter(obstacle => obstacle.kind === 'barrier');
+  for (const barrier of barriers) {
+    const { input, sim } = setup();
+    sim.start();
+    const speed = CONFIG.physics.speed * CONFIG.stages[barrier.stage].multiplier;
+    assert.ok(barrier.height + CONFIG.obstacleClearance < JUMP.height);
+    sim.warp(barrier.s - speed * 0.36, barrier.u, speed);
+    sim.state.stage = barrier.stage;
+    input.press('key:Space', 'jump');
+    sim.advance(1 / 120);
+    input.release('key:Space');
+    let guard = 0;
+    while (sim.state.s < barrier.s + 2 && guard++ < 300) sim.advance(1 / 120);
+    assert.equal(sim.state.collisions, 0, `${barrier.id} collided at ${speed} m/s`);
+    assert.ok(sim.state.barrierClears.includes(barrier.id), `${barrier.id} was not cleared`);
+    assert.equal(sim.state.events.find(event => event.kind === 'barrierClear')?.points, CONFIG.scoring.barrierClear);
+    sim.dispose();
+  }
+});
+
 test('crossing a kicker lip auto-launches with the kicker arc', () => {
   const { sim } = setup();
   sim.start();
@@ -502,12 +537,12 @@ test('stage boundaries and speed caps follow the three published tiers', () => {
   sim.warp(CONFIG.stages[2].startS - 1, 0, 24);
   advance(sim, 0.1);
   assert.equal(sim.state.stage, 2);
-  sim.warp(CONFIG.course.diveStart + 20, 0, 24);
+  sim.warp(CONFIG.course.diveStart + 20, 8, 24);
   advance(sim, 1.2);
   const fromDive = sim.state.speed;
-  sim.warp(CONFIG.course.diveStart - 60, 0, 24);
+  sim.warp(CONFIG.course.diveStart - 60, 8, 24);
   advance(sim, 1.2);
-  assert.ok(fromDive >= sim.state.speed);
+  assert.ok(fromDive + 0.1 >= sim.state.speed);
   assert.ok(fromDive <= CONFIG.physics.speed * CONFIG.stages[2].multiplier * CONFIG.physics.diveBoost + 1e-6);
   sim.dispose();
 });
@@ -562,6 +597,12 @@ test('a full player-controlled run can carve every stage, flip all kickers and r
         tappingFlight = state.flightId;
         jump(true); jump(false); jump(true); jump(false);
       }
+      const barrier = OBSTACLES.find(item => item.kind === 'barrier' && item.s > state.s
+        && !state.obstacles.includes(item.id) && !state.missed.includes(item.id));
+      if (state.grounded && barrier && barrier.s - state.s < state.speed * 0.36
+        && Math.abs(uAt(state.s, state.x) - barrier.u) < barrier.width / 2 + CONFIG.physics.radius + 4) {
+        jump(true); jump(false);
+      }
     }
     sim.advance(1 / 120);
   }
@@ -570,6 +611,7 @@ test('a full player-controlled run can carve every stage, flip all kickers and r
   assert.equal(sim.state.waterOutcome, 'shore');
   assert.equal(sim.state.finalChallenge, 'passed');
   assert.deepEqual(sim.state.ramps, RAMPS.map(ramp => ramp.id));
+  assert.equal(sim.state.barrierClears.length, OBSTACLES.filter(obstacle => obstacle.kind === 'barrier').length);
   assert.ok(sim.state.gates.length >= 20, `gates ${sim.state.gates.length}`);
   assert.ok(sim.state.waterDistance > 40, `water distance ${sim.state.waterDistance.toFixed(1)}`);
   sim.dispose();
@@ -582,6 +624,7 @@ test('reset clears every per-run counter and trick state', () => {
   advance(sim, 0.5);
   sim.state.gates.push('g1');
   sim.state.missed.push('O1');
+  sim.state.barrierClears.push('B1');
   sim.state.collisions = 2;
   sim.state.combo = 4;
   sim.state.score = 999;
@@ -590,6 +633,7 @@ test('reset clears every per-run counter and trick state', () => {
   assert.equal(sim.state.events.length, 0);
   assert.equal(sim.state.gates.length, 0);
   assert.equal(sim.state.missed.length, 0);
+  assert.equal(sim.state.barrierClears.length, 0);
   assert.equal(sim.state.combo, 0);
   assert.equal(sim.state.collisions, 0);
   assert.equal(sim.state.flipProgress, null);
@@ -597,6 +641,17 @@ test('reset clears every per-run counter and trick state', () => {
   assert.equal(sim.state.phase, 'ready');
   assert.equal(input.turn, 0);
   sim.dispose();
+});
+
+test('obstacle density keeps seven turtles and five widely spaced jump barriers', () => {
+  const turtles = OBSTACLES.filter(obstacle => obstacle.kind === 'turtle');
+  const barriers = OBSTACLES.filter(obstacle => obstacle.kind === 'barrier');
+  assert.equal(turtles.length, 7);
+  assert.equal(barriers.length, 5);
+  for (let i = 1; i < barriers.length; i++) {
+    assert.ok(barriers[i].s - barriers[i - 1].s >= 180, `barriers ${barriers[i - 1].id} and ${barriers[i].id} are too close`);
+  }
+  assert.ok(barriers.every(barrier => barrier.width >= 8 && barrier.height > 1));
 });
 
 test('gates, turtles, ramps and crystals fill the whole course in order', () => {

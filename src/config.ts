@@ -25,9 +25,9 @@ export const CONFIG = {
     collisions: '失误次数', crystals: '拾取冰晶', topSpeed: '最高时速', tricks: '空翻',
     grounded: '贴雪滑行', airborne: '腾空', grab: '抓板', flip: '空翻',
     finish: '抵达终点', boundary: '已回到安全雪道', collision: '撞到小乌龟 · {points}',
-    obstacleHit: '撞到小乌龟 · {points}', crystal: '冰晶 · {points}', gate: '漂亮过门 · {points}',
+    obstacleHit: '撞到小乌龟 · {points}', barrierHit: '撞上雪障 · {points}', crystal: '冰晶 · {points}', gate: '漂亮过门 · {points}',
     gateOutside: '偏出旗门 · 不计分', ramp: '稳稳落地 · {points}', rampKick: '跳台 · 空中双击空翻',
-    rampMiss: '跳台未完成空翻', turtleHop: '越过小乌龟 · {points}',
+    rampMiss: '跳台未完成空翻', turtleHop: '越过小乌龟 · {points}', barrierClear: '跳过雪障 · {points}',
     jumpHint: '单击空格起跳 · 双击空格空翻', desktopHelp: '← → 转向 · 空格起跳 · 双击空格空翻 · 按住空格滑水 · Esc 暂停',
     mobileHelp: '左侧转向 · 右侧起跳；双击起跳键空翻，落水后按住滑水',
     flipHint: '双击空格 空翻', flipTooLate: '即将落地 · 下次起跳再试',
@@ -88,7 +88,7 @@ export const CONFIG = {
     dragHold: 1.3, dragRelease: 9.5, entrySpeed: 34, minSpeed: 9, turnSpeed: 2.6, turnResponse: 8, turnDrag: 0.6,
     entryGrace: 0.6, releaseGrace: 0.12, stableHold: 0.5, shoreTime: 1.2, bob: 0.04, entryBlend: 0.2,
   },
-  scoring: { crystal: 15, gate: 100, flip: 120, rampFlip: 400, finalFlip: 500, turtleHop: 60, waterMeter: 4, shore: 300 },
+  scoring: { crystal: 15, gate: 100, flip: 120, rampFlip: 400, finalFlip: 500, turtleHop: 60, barrierClear: 80, waterMeter: 4, shore: 300 },
   combo: { firstTier: 3, secondTier: 6, firstMultiplier: 1.5, secondMultiplier: 2 },
   pickup: { height: 0.6, radius: 1.1 },
   obstacleClearance: 0.1,
@@ -108,7 +108,8 @@ export type Ramp = {
   id: string; s: number; u: number; width: number; length: number; height: number;
   activeLength: number; stage: number; final: boolean;
 };
-export type Obstacle = { id: string; s: number; u: number; width: number; height: number; thickness: number; stage: number };
+export type ObstacleKind = 'turtle' | 'barrier';
+export type Obstacle = { id: string; s: number; u: number; width: number; height: number; thickness: number; stage: number; kind: ObstacleKind };
 export type Gate = { id: string; s: number; u: number; width: number; stage: number; group: number };
 export type Stage = typeof CONFIG.stages[number];
 
@@ -280,15 +281,19 @@ export const RAMPS: Ramp[] = [
   { id: 'RF', s: 1842, u: 0, width: 36, length: 58, height: 5.6, activeLength: 26, stage: 2, final: true },
 ];
 
-const obstacle = (id: string, s: number, u: number, stage: number): Obstacle =>
-  ({ id, s, u, width: 1.8, height: 1.05, thickness: 1.5, stage });
+const turtle = (id: string, s: number, u: number, stage: number): Obstacle =>
+  ({ id, s, u, width: 1.8, height: 1.05, thickness: 1.5, stage, kind: 'turtle' });
+
+const barrier = (id: string, s: number, u: number, stage: number): Obstacle =>
+  ({ id, s, u, width: 8.5, height: 1.15, thickness: 0.7, stage, kind: 'barrier' });
 
 export const OBSTACLES: Obstacle[] = [
-  obstacle('O1', 250, -2, 0), obstacle('O2', 330, 6, 0), obstacle('O3', 470, -7, 0),
-  obstacle('O4', 540, 0, 0), obstacle('O5', 700, -2, 1), obstacle('O6', 790, 6, 1),
-  obstacle('O7', 930, -2, 1), obstacle('O8', 1055, 0, 1), obstacle('O9', 1160, 0, 1),
-  obstacle('O10', 1290, -2, 2), obstacle('O11', 1510, -2, 2), obstacle('O12', 1680, 0, 2),
-];
+  turtle('O1', 250, -2, 0), turtle('O2', 470, -7, 0), turtle('O3', 700, -2, 1),
+  turtle('O4', 930, -2, 1), turtle('O5', 1175, 0, 1), turtle('O6', 1290, -2, 2),
+  turtle('O7', 1510, -2, 2),
+  barrier('B1', 390, -3, 0), barrier('B2', 590, 5, 0), barrier('B3', 1105, 4, 1),
+  barrier('B4', 1425, -5, 2), barrier('B5', 1725, 0, 2),
+].sort((a, b) => a.s - b.s);
 
 // Gates sit on the racing line: three or four per classic section, swinging to
 // the outside of each arc so the line is readable long before the apex.

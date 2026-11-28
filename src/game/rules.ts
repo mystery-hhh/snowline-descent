@@ -6,7 +6,7 @@ export type Segment = 'snow' | 'finalAir' | 'water' | 'shore';
 export type Challenge = 'pending' | 'passed' | 'failed';
 export type WaterOutcome = 'pending' | 'shore' | 'tooSlow' | 'side' | 'missed';
 export type EventKind =
-  | 'gate' | 'crystal' | 'turtleHop' | 'ramp' | 'flip' | 'mistake' | 'jump' | 'land'
+  | 'gate' | 'crystal' | 'turtleHop' | 'barrierClear' | 'ramp' | 'flip' | 'mistake' | 'jump' | 'land'
   | 'water' | 'shore' | 'finish' | 'stage' | 'miss';
 
 export type GameEvent = {
@@ -18,7 +18,7 @@ export type RunState = {
   x: number; y: number; s: number; vx: number; vy: number; speed: number;
   grounded: boolean; time: number; stage: number;
   score: number; combo: number; bestCombo: number;
-  gates: string[]; ramps: string[]; missed: string[]; crystals: string[]; obstacles: string[]; turtleHops: string[];
+  gates: string[]; ramps: string[]; missed: string[]; crystals: string[]; obstacles: string[]; turtleHops: string[]; barrierClears: string[];
   mistakes: number; collisions: number; flipCount: number; topSpeed: number;
   flight: Flight | null; activeRampId: string | null; takeoffQualified: boolean;
   flipProgress: number | null; flipDuration: number; flipCompleted: boolean; flightId: number; airTaps: number;
@@ -38,7 +38,7 @@ export function createRun(): RunState {
     x: centerAt(0), y: 0, s: 0, vx: 0, vy: 0, speed: 0,
     grounded: true, time: 0, stage: 0,
     score: 0, combo: 0, bestCombo: 0,
-    gates: [], ramps: [], missed: [], crystals: [], obstacles: [], turtleHops: [],
+    gates: [], ramps: [], missed: [], crystals: [], obstacles: [], turtleHops: [], barrierClears: [],
     mistakes: 0, collisions: 0, flipCount: 0, topSpeed: 0,
     flight: null, activeRampId: null, takeoffQualified: false,
     flipProgress: null, flipDuration: 0, flipCompleted: false, flightId: 0, airTaps: 0,

@@ -11,7 +11,7 @@ import {
 } from './scenery-models';
 import {
   bannerTexture, chevronTexture, diveSignTexture, gatePlateTexture,
-  packedIceTexture, snowNormalTexture, snowTexture, turtleSignTexture, glowTexture,
+  packedIceTexture, snowNormalTexture, snowTexture, turtleSignTexture, jumpSignTexture, glowTexture,
 } from './textures';
 
 const c = CONFIG.colors;
@@ -440,7 +440,8 @@ type Placement = {
 /** A patroller who sat down in the piste: shell pack, helmet, goggles, skis still on.
  *  They face downhill, so the arriving rider reads the shell first. */
 function addTurtles(scene: THREE.Scene) {
-  if (!OBSTACLES.length) return;
+  const turtles = OBSTACLES.filter(obstacle => obstacle.kind === 'turtle');
+  if (!turtles.length) return;
   const blob = new THREE.SphereGeometry(1, 16, 12);
   const armGeo = new THREE.CapsuleGeometry(0.075, 0.3, 3, 8);
   const legGeo = new THREE.CapsuleGeometry(0.088, 0.32, 3, 8);
@@ -513,7 +514,7 @@ function addTurtles(scene: THREE.Scene) {
   const local = new THREE.Object3D();
   const combined = new THREE.Matrix4();
   const random = seeded(6411);
-  const origins = OBSTACLES.map(obstacle => {
+  const origins = turtles.map(obstacle => {
     const x = xAt(obstacle.s, obstacle.u);
     return {
       x,
@@ -523,7 +524,7 @@ function addTurtles(scene: THREE.Scene) {
     };
   });
   for (const group of groups.values()) {
-    const instanced = new THREE.InstancedMesh(group[0].geometry, group[0].mat, group.length * OBSTACLES.length);
+    const instanced = new THREE.InstancedMesh(group[0].geometry, group[0].mat, group.length * turtles.length);
     let index = 0;
     for (const part of group) {
       local.position.set(...part.at);
@@ -542,6 +543,66 @@ function addTurtles(scene: THREE.Scene) {
     instanced.computeBoundingSphere();
     instanced.name = 'turtle-patrol';
     scene.add(instanced);
+  }
+}
+
+// ------------------------------------------------------------------ jump barriers
+
+function addJumpBarriers(scene: THREE.Scene) {
+  const barriers = OBSTACLES.filter(obstacle => obstacle.kind === 'barrier');
+  const orange = material(c.gate, { roughness: 0.72 });
+  const snow = material(c.snow, { roughness: 0.96 });
+  const dark = material(c.ink, { roughness: 0.8 });
+  const signTexture = jumpSignTexture();
+
+  for (const obstacle of barriers) {
+    const x = xAt(obstacle.s, obstacle.u);
+    const y = groundHeight(obstacle.s, x);
+    const yaw = -Math.atan(centerSlope(obstacle.s));
+    const group = new THREE.Group();
+    group.name = `jump-barrier-${obstacle.id}`;
+    group.position.set(x, y, -obstacle.s);
+    group.rotation.y = yaw;
+
+    for (const height of [0.5, 0.94]) {
+      const rail = mesh(new THREE.BoxGeometry(obstacle.width, 0.2, 0.28), orange);
+      rail.position.y = height;
+      group.add(rail);
+      const cap = mesh(new THREE.BoxGeometry(obstacle.width + 0.08, 0.09, 0.34), snow);
+      cap.position.y = height + 0.14;
+      group.add(cap);
+    }
+    const top = mesh(new THREE.BoxGeometry(obstacle.width, 0.18, 0.7), snow);
+    top.position.y = obstacle.height - 0.09;
+    group.add(top);
+
+    for (const side of [-1, 0, 1]) {
+      const localU = side * (obstacle.width / 2 - 0.18);
+      const ground = groundHeight(obstacle.s, xAt(obstacle.s, obstacle.u + localU)) - y;
+      const post = mesh(new THREE.BoxGeometry(0.18, obstacle.height - ground, 0.22), dark);
+      post.position.set(localU, ground + (obstacle.height - ground) / 2, 0);
+      group.add(post);
+    }
+
+    const panel = bannerPlane(3.1, 0.82, signTexture);
+    panel.position.set(0, 0.7, 0.39);
+    group.add(panel);
+    scene.add(group);
+
+    const signS = obstacle.s - 22;
+    const signU = obstacle.u + obstacle.width / 2 + 2.2;
+    const signX = xAt(signS, signU);
+    const signY = surfaceHeight(signS, signX);
+    const marker = new THREE.Group();
+    marker.position.set(signX, signY, -signS);
+    marker.rotation.y = -Math.atan(centerSlope(signS));
+    const pole = mesh(new THREE.CylinderGeometry(0.055, 0.07, 2.2, 7), dark);
+    pole.position.y = 1.1;
+    marker.add(pole);
+    const board = bannerPlane(2.25, 1.12, signTexture);
+    board.position.y = 1.85;
+    marker.add(board);
+    scene.add(marker);
   }
 }
 
@@ -870,6 +931,7 @@ export function createCourse(scene: THREE.Scene, mobile: boolean) {
   const pool = addPool(scene);
   addFinishLine(scene);
   addTurtles(scene);
+  addJumpBarriers(scene);
   addForest(scene, trees, mobile);
   addEdgeFlags(scene);
   addRocks(scene);
@@ -931,7 +993,8 @@ export function createCourse(scene: THREE.Scene, mobile: boolean) {
         trees: trees.length,
         gates: gates.size,
         crystals: crystals.length,
-        turtles: OBSTACLES.length,
+        turtles: OBSTACLES.filter(obstacle => obstacle.kind === 'turtle').length,
+        barriers: OBSTACLES.filter(obstacle => obstacle.kind === 'barrier').length,
         ramps: RAMPS.length,
       };
     },

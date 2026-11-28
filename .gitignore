@@ -1,0 +1,7 @@
+node_modules/
+dist/
+screenshots/
+*.qoder.site
+.DS_Store
+*.log
+.env*
